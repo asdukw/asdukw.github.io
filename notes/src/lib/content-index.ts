@@ -39,6 +39,7 @@ const SERIES_ICONS: Record<string, SeriesIcon> = {
 	redis: 'database',
 	rocketmq: 'rocket',
 	ddia: 'open-book',
+	postgresql: 'database',
 };
 
 export async function getSeries(): Promise<SeriesSummary[]> {

@@ -179,6 +179,32 @@ export default defineConfig({
 						},
 					],
 				},
+				{
+					label: 'PostgreSQL',
+					items: [
+						{ label: '概览', slug: 'notes/postgresql' },
+						{
+							label: '第 11 章 · 索引',
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'notes/postgresql/chapter-11' } }],
+						},
+						{
+							label: '第 12 章 · 全文检索',
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'notes/postgresql/chapter-12' } }],
+						},
+						{
+							label: '第 13 章 · 并发控制',
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'notes/postgresql/chapter-13' } }],
+						},
+						{
+							label: '第 14 章 · 性能优化',
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'notes/postgresql/chapter-14' } }],
+						},
+					],
+				},
 			],
 		}),
 		// 构建时校验站内链接和锚点，避免文档越写越多后出现死链。
