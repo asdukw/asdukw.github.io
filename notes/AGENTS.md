@@ -42,6 +42,16 @@ bun run dev        # 本地开发，默认 http://localhost:4321
 - 独立 Cloudflare Pages 项目 `asdukw-notes`，独立 workflow，独立依赖。
 - 根仓库的 `tsconfig.json` / `eslint.config.js` 已把 `notes/**` 排除，两套构建互不干扰。
 
+## 部署
+
+- 生产站点是 `https://asdukw-notes.pages.dev`，对应 Cloudflare Pages 项目 `asdukw-notes`（direct upload，不使用 Git 集成）。
+- 发布走 GitHub Actions：`.github/workflows/deploy-notes.yml`。推送 `notes/**` 到 `master` 会自动触发；也可以在 Actions 页面手动运行 `workflow_dispatch`。
+- 本地先验收：`cd notes && bun run build`。CI 会先执行 `bun install --frozen-lockfile`，再执行 `bun run build`。
+- CI 的发布命令是 `bun x wrangler pages deploy dist --project-name asdukw-notes --branch master`。本地不要直接部署 `dist`，避免绕过 CI 的构建和链接校验。
+- 需要的 GitHub secrets：`CLOUDFLARE_API_TOKEN`（至少包含 Account → Cloudflare Pages: Edit）和 `CLOUDFLARE_ACCOUNT_ID`。
+- 不提交 `notes/dist`；它是构建产物。
+- 发布后验证：用 `gh run list --workflow deploy-notes.yml` / `gh run watch <run-id>` 确认 workflow 成功，再访问 `https://asdukw-notes.pages.dev/notes/` 或具体章节 URL 检查 200 和标题。
+
 ## 文档
 
 - Starlight: https://starlight.astro.build
