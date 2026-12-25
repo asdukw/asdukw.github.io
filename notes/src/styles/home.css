@@ -1,9 +1,10 @@
 /* 首页：Cloudflare Docs 式布局。
-   左侧目录（Sidebar 组件）+ 左对齐 hero + 发丝线卡片网格 + 更新列表。
+   无侧栏 + 左对齐 hero + 发丝线卡片网格 + 更新列表。
    颜色全部取自 Starlight / Catppuccin 的 --sl-color-* 变量。 */
 
-/* 首页没有右侧 TOC，用 Starlight 为无 TOC 页面预留的宽版内容列。 */
-html[data-has-hero][data-has-sidebar]:not([data-has-toc]) {
+/* 首页用 splash 模板（无侧栏、无 TOC），仍保留宽版内容列与左对齐。
+   用 .home-hero 限定首页，避免影响同样使用 splash 的 /notes/ 等页面。 */
+html[data-has-hero]:not([data-has-sidebar]):not([data-has-toc]):has(.home-hero) {
 	--sl-content-width: 67.5rem;
 	--sl-content-margin-inline: 2rem;
 }
