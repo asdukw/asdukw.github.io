@@ -7,7 +7,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { getContentDates } from './git-dates';
 
-type SeriesIcon = 'database' | 'rocket' | 'open-book' | 'document';
+type SeriesIcon = 'database' | 'open-book' | 'document';
 
 export interface SeriesSummary {
 	id: string;
@@ -37,7 +37,6 @@ export interface RecentNote {
 /** 每个系列的图标；未登记的新系列回落到文档图标。 */
 const SERIES_ICONS: Record<string, SeriesIcon> = {
 	redis: 'database',
-	rocketmq: 'rocket',
 	ddia: 'open-book',
 	postgresql: 'database',
 };

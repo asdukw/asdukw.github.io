@@ -18,11 +18,6 @@ html[data-has-hero]:not([data-has-sidebar]):not([data-has-toc]):has(.home-hero) 
 	gap: 1rem;
 	padding-block: clamp(2.5rem, 5vw, 4rem) clamp(2rem, 4vw, 3rem);
 	text-align: start;
-	background: radial-gradient(
-		55% 90% at 10% 0%,
-		color-mix(in srgb, var(--sl-color-accent) 9%, transparent),
-		transparent 70%
-	);
 }
 
 .home-hero-title {

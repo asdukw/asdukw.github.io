@@ -90,17 +90,6 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'RocketMQ',
-					items: [
-						{ label: '概览', slug: 'notes/rocketmq' },
-						{
-							label: '架构与存储',
-							collapsed: true,
-							items: [{ autogenerate: { directory: 'notes/rocketmq/chapter-01' } }],
-						},
-					],
-				},
-				{
 					label: 'DDIA',
 					items: [
 						{ label: '序言', slug: 'notes/ddia/preface' },
