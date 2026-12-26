@@ -194,6 +194,17 @@ export default defineConfig({
 						},
 					],
 				},
+				{
+					label: 'Go',
+					items: [
+						{ label: '概览', slug: 'notes/go' },
+						{
+							label: 'Effective Go',
+							collapsed: true,
+							items: [{ autogenerate: { directory: 'notes/go/chapter-01' } }],
+						},
+					],
+				},
 			],
 		}),
 		// 构建时校验站内链接和锚点，避免文档越写越多后出现死链。
