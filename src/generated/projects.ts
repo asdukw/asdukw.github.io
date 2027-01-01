@@ -17,25 +17,23 @@ export interface GeneratedProject {
 
 export const PROJECTS: GeneratedProject[] = [
 	{
-		"name": "zoneu",
-		"description": "运行在 Android 上的通用 mobile agent：LLM 通过工具调用操作任意 App 完成任务，不做单一 App 的专用适配。Compose UI + Room/SQLCipher 持久化 + 内嵌 Node 24 跑 dsh phone profile，执行层走无障碍服务（控件树优先、截图兜底）经本地 HTTP 桥暴露 9 个通用原语。",
-		"url": "https://github.com/asdukw/zoneu",
-		"homepageUrl": "",
-		"language": "Kotlin",
-		"topics": [],
-		"stars": 4,
-		"forks": 1,
-		"updated": "2026-11-02"
-	},
-	{
-		"name": "dsh-qqbot",
-		"description": "A QQ chat bot powered by DeepSeek Harness (DSH) and NapCat",
-		"url": "https://github.com/asdukw/dsh-qqbot",
+		"name": "cuhk-shenzhen-blackboard-sync",
+		"description": "港中深（CUHK-Shenzhen / CUHKSZ）Blackboard 课件下载与课程资源自动同步 CLI：ADFS SSO 登录，增量下载课件、作业与指导，公告与全部待办整理成 Markdown。香港中文大学（深圳）课程资料同步工具。",
+		"url": "https://github.com/asdukw/cuhk-shenzhen-blackboard-sync",
 		"homepageUrl": "",
 		"language": "Python",
-		"topics": [],
-		"stars": 0,
-		"forks": 0,
-		"updated": "2026-11-02"
+		"topics": [
+			"adfs",
+			"blackboard",
+			"blackboard-learn",
+			"cli",
+			"course-download",
+			"cuhk",
+			"cuhk-shenzhen",
+			"cuhksz"
+		],
+		"stars": 3,
+		"forks": 2,
+		"updated": "2026-12-30"
 	}
 ];
