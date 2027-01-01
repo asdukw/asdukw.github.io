@@ -87,6 +87,8 @@ export function PostDetailPage() {
 		(item) => item.lang !== post.lang,
 	);
 
+	const hasToc = post.toc.length > 0;
+
 	return (
 		<div>
 			<Link
@@ -97,7 +99,19 @@ export function PostDetailPage() {
 				{t.post.backToCategory}
 			</Link>
 
-			<div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_220px]">
+			<div
+				className={
+					hasToc
+						? "mt-4 grid items-start gap-10 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)] xl:gap-12"
+						: "mx-auto mt-4 max-w-[800px]"
+				}
+			>
+				{hasToc && (
+					<aside className="hidden lg:sticky lg:top-20 lg:block">
+						<TOC toc={post.toc} />
+					</aside>
+				)}
+
 				<article className="min-w-0">
 					<header>
 						<div className="flex items-start justify-between gap-4">
@@ -105,7 +119,7 @@ export function PostDetailPage() {
 								{post.title}
 							</h1>
 						</div>
-						<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+						<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
 							<time dateTime={post.date}>
 								{t.post.publishedOn} {formatDate(post.date, lang)}
 							</time>
@@ -116,7 +130,7 @@ export function PostDetailPage() {
 							</span>
 						</div>
 						{post.tags.length > 0 && (
-							<div className="mt-3 flex flex-wrap gap-1.5">
+							<div className="mt-2.5 flex flex-wrap gap-1.5">
 								{post.tags.map((tag) => (
 									<Badge
 										key={tag}
@@ -133,7 +147,7 @@ export function PostDetailPage() {
 						)}
 					</header>
 
-					<Separator className="my-6" />
+					<Separator className="my-4 sm:my-5" />
 
 					<MobileToc toc={post.toc} />
 
@@ -162,10 +176,6 @@ export function PostDetailPage() {
 					<RelatedPosts post={post} />
 					<PrevNext post={post} posts={posts} />
 				</article>
-
-				<aside className="hidden lg:block">
-					<TOC toc={post.toc} />
-				</aside>
 			</div>
 		</div>
 	);

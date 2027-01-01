@@ -10,7 +10,7 @@ export function PostListPage() {
 	usePageTitle(info.name[lang]);
 
 	return (
-		<div>
+		<div className="mx-auto max-w-4xl">
 			<header className="mb-6">
 				<h1 className="text-3xl font-bold tracking-tight">{info.name[lang]}</h1>
 				<p className="mt-2 text-sm text-muted-foreground">

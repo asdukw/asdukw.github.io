@@ -12,8 +12,9 @@ export function About() {
 	usePageTitle(t.nav.about);
 
 	return (
-		<div className="max-w-2xl">
-			<header className="flex items-center gap-4">
+		<div className="mx-auto max-w-4xl">
+			<div className="max-w-2xl">
+				<header className="flex items-center gap-4">
 				<Avatar className="h-16 w-16 shrink-0 rounded-full border border-border">
 					<AvatarImage src={site.avatar} alt={site.name} />
 					<AvatarFallback className="rounded-full bg-primary text-lg font-bold text-primary-foreground">
@@ -60,6 +61,7 @@ export function About() {
 						{site.github}
 					</a>
 				</div>
+			</div>
 			</div>
 		</div>
 	);

@@ -66,6 +66,30 @@ function rehypeCollectToc(toc: TocItem[]) {
 	};
 }
 
+// Wrap tables in a horizontally scrollable container at build time so wide tables
+// never overflow narrow viewports and need no client-side DOM patching.
+function rehypeWrapTables() {
+	return () => (tree: Root) => {
+		visit(tree, "element", (node: Element, index, parent) => {
+			if (node.tagName !== "table" || !parent || index === undefined) return;
+			if (
+				parent.type === "element" &&
+				parent.tagName === "div" &&
+				Array.isArray(parent.properties?.className) &&
+				parent.properties.className.includes("table-wrap")
+			) {
+				return;
+			}
+			parent.children[index] = {
+				type: "element",
+				tagName: "div",
+				properties: { className: ["table-wrap"] },
+				children: [node],
+			};
+		});
+	};
+}
+
 // `lang` is the article body language, which is what callout titles follow. It is
 // deliberately not the interface language: a zh article rendered under /en must not
 // change its markup, otherwise prerendered HTML and the browser could disagree.
@@ -82,6 +106,7 @@ async function renderMdx(
 			rehypeCollectToc(toc),
 			// Wrap heading text in its own anchor, which is what .prose-article h2 > a styles.
 			[rehypeAutolinkHeadings, { behavior: "wrap" }],
+			rehypeWrapTables(),
 			rehypeHighlight,
 		],
 		Fragment,

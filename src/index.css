@@ -142,6 +142,14 @@ body {
   margin-top: 1.25em;
 }
 
+.prose-article > :first-child {
+  margin-top: 0;
+}
+
+.prose-article > :last-child {
+  margin-bottom: 0;
+}
+
 .prose-article h1,
 .prose-article h2,
 .prose-article h3,
@@ -153,7 +161,7 @@ body {
 }
 
 .prose-article h2 {
-  margin-top: 2.25em;
+  margin-top: 1.9em;
   font-size: 1.375rem;
   border-bottom: 1px solid var(--border);
   padding-bottom: 0.4em;
@@ -237,23 +245,59 @@ body {
   border-radius: 0.5rem;
 }
 
+.prose-article .table-wrap {
+  margin: 1.25em 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
 .prose-article table {
   width: 100%;
   font-size: 0.875rem;
+  line-height: 1.6;
   border-collapse: collapse;
-  margin: 1.5em 0;
+  margin: 1.25em 0;
+}
+
+.prose-article .table-wrap table {
+  margin: 0;
 }
 
 .prose-article th,
 .prose-article td {
   border: 1px solid var(--border);
-  padding: 0.5em 0.75em;
+  padding: 0.5rem 0.7rem;
   text-align: left;
+  vertical-align: top;
+}
+
+.prose-article .table-wrap th,
+.prose-article .table-wrap td {
+  border-top: 0;
+  border-left: 0;
+}
+
+.prose-article .table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.prose-article .table-wrap th:last-child,
+.prose-article .table-wrap td:last-child {
+  border-right: 0;
 }
 
 .prose-article th {
   background: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.prose-article td:first-child {
+  font-weight: 500;
+  word-break: keep-all;
+  min-width: 7.5rem;
 }
 
 .prose-article code {

@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useLang } from "@/i18n/LanguageContext";
 import type { TocItem } from "@/lib/posts";
 
-// 桌面端的目录是右侧的固定侧栏（TOC.tsx），lg 以下那栏会消失，读者就没有目录了。
+// 桌面端的目录是左侧的固定侧栏（TOC.tsx），lg 以下那栏会消失，读者就没有目录了。
 // 这里用原生 <details> 补一个可折叠版本：不需要 JS 状态，键盘和读屏直接可用。
 export function MobileToc({ toc }: { toc: TocItem[] }) {
 	const { t } = useLang();
