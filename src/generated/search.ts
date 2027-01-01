@@ -11,6 +11,124 @@ export interface GeneratedSection {
 
 export const SECTIONS: GeneratedSection[] = [
 	{
+		"postId": 3,
+		"lang": "zh",
+		"heading": "Redis 缓存穿透、击穿与雪崩：原理、对比与工程选型",
+		"text": "梳理 Redis 缓存穿透、缓存击穿与缓存雪崩的触发路径、核心差异与工程应对方案，涵盖空值缓存、布隆过滤器、互斥锁与逻辑过期取舍，以及多级缓存、高可用与限流降级防线。 Redis 缓存 后端 缓存穿透、缓存击穿与缓存雪崩的共同后果是读流量绕过 Redis 直接落到数据库，但三者的触发对象和放大路径不同：穿透来自 不存在的数据，击穿来自 单个热点 Key 过期，雪崩来自 大批 Key 集中失效或 Redis 整体故障。排查与治理时先分清属于哪一类，才能避免拿错手段。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "核心对比总览",
+		"heading": "核心对比总览",
+		"text": "问题类型 一句话本质 典型触发原因 直接后果 核心解决思路 缓存穿透（Cache Penetration） 查询缓存和数据库都不存在的数据 恶意构造随机/非法 ID 扫描；业务代码未校验删除后的孤儿引用 每次请求都未命中缓存且无法回填，数据库持续承受无效查询 接口参数校验与限流、缓存空值（短 TTL）、布隆过滤器前置拦截 缓存击穿（Cache Breakdown） 单个高并发热点 Key 过期瞬间失效 热点商品、热搜榜单等单一 Key 到期，恰逢高并发读请求 大量并发请求同时穿透到数据库重建同一个 Key，瞬时打满 DB 连接 互斥锁/分布式锁单线程重建、逻辑过期异步刷新、热点 Key 续期或本地缓存 缓存雪崩（Cache Avalanche） 大量 Key 同时失效或缓存层不可用 批量预热使用固定 TTL 导致集中过期；Redis 宕机、网络分区或满内存淘汰 大面积请求失去缓存保护同时涌向数据库，引发连接池耗尽与服务级联故障 TTL 加随机抖动、多级缓存（本地 + Redis）、高可用与持久化恢复、限流熔断降级 三者在线上经常叠加出现。例如，批量导入商品时统一设置了 1 小时 TTL（雪崩隐患），同时其中某个爆款商品流量极高（击穿隐患），又没有拦截负数或超范围商品 ID（穿透隐患）。设计缓存层时通常需要按层次组合防线，而不是只选单一技巧。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "缓存穿透cache-penetration",
+		"heading": "缓存穿透（Cache Penetration）",
+		"text": "缓存穿透发生在请求查询一个 在缓存中不存在、在数据库中也不存在 的 Key 时。标准 Cache-Aside 流程在查库为空后不会写回缓存，下一次相同请求仍会直接查库。只要攻击者持续发送随机 ID（例如 id = -1 或不存在的 UUID），缓存层的命中率就会失效，数据库 CPU 和连接数很快被无效查询耗尽。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "接口层参数校验与限流",
+		"heading": "接口层参数校验与限流",
+		"text": "最廉价的拦截点在进入缓存之前的网关与业务入口层。在请求到达 Redis 之前过滤掉明显非法或越权的输入，可以直接挡掉大部分基础扫描流量： 校验主键类型、长度与取值范围，例如自增主键必须为正整数、雪花 ID 校验位数和合法时间区间、UUID 校验标准格式。 对非公开资源强制校验登录态与数据归属，阻断匿名遍历。 对短时间内持续触发查询为空或参数异常的 IP、设备或账号施加限流与临时封禁。 入口校验只能挡住“格式非法”或“单源高频”请求。对于格式完全合法、但数据库中确实没有记录的 ID（例如随机生成的合法正整数，或已下架清理的旧订单号），仍需要在缓存层处理。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "缓存空值null-caching",
+		"heading": "缓存空值（Null Caching）",
+		"text": "当数据库返回不存在时，把一个空值标记（例如空字符串 \"\" 或约定的哨兵对象 \"__NULL__\"）写入 Redis，并设置较短的过期时间（通常 30 秒到 2 分钟）。后续针对同一 Key 的请求命中空值标记后直接返回空结果，不再查库。 const NULL_SENTINEL = \"__NULL__\" ; async function getProduct ( id : number ): Promise < Product | null > { if (! Number . isSafeInteger (id) || id <= 0 ) { return null ; } const key = `product: ${id} ` ; const cached = await redis. get (key); if (cached !== null ) { return cached === NULL_SENTINEL ? null : ( JSON . parse (cached) as Product ); } const row = await db. findProductById (id); if (!row) { // 短 TTL + 随机抖动，降低内存占用并避免空值同时过期 const nullTtlSec = 60 + Math . floor ( Math . random () * 30 ); await redis. set (key, NULL_SENTINEL , \"EX\" , nullTtlSec); return null ; } const ttlSec = 1800 + Math . floor ( Math . random () * 300 ); await redis. set (key, JSON . stringify (row), \"EX\" , ttlSec); return row; } 缓存空值实现成本低，但有两个必须处理的副作用： 内存被大量随机 Key 占满：如果攻击者每次都换不同的随机不存在 ID，空值缓存会迅速膨胀并挤掉正常热点数据。工程上除了缩短空值 TTL，还可以把空值放进独立 Redis 实例或逻辑前缀配合 volatile-lru / allkeys-lru 淘汰策略，或者在入口限流与布隆过滤器之后再把空值缓存当作第二道兜底。 短暂的数据不一致：如果某个 ID 在空值 TTL 期内被新创建，读路径在过期前仍会看到空结果。解决办法是在写入数据库成功后，主动删除或覆盖对应的缓存 Key。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "布隆过滤器bloom-filter",
+		"heading": "布隆过滤器（Bloom Filter）",
+		"text": "当不存在的 Key 呈随机分布、数量极大（缓存空值会浪费过多内存）时，需要在查询 Redis 和数据库之前增加布隆过滤器，把所有合法 Key 的指纹预先放进内存位图。 布隆过滤器由一个长度为 m 的位数组和 k 个独立哈希函数组成。写入元素时，计算 k 个哈希值并分别对 m 取模，将对应的 k 个位全部置为 1；查询元素时，同样检查这 k 个位置，只要 任意一位是 0，该元素 一定不存在，请求可以直接返回；只有 全部为 1 时元素才 可能存在，再继续查缓存和数据库。 因为不同元素的哈希位可能重叠，布隆过滤器存在 假阳性（误判存在），但不会出现 假阴性（把存在的判成不存在）。假阳性率由位数组长度 m、哈希函数个数 k 和已插入元素数量 n 共同决定：给定预期元素规模 n 和目标误判率 p （例如 0.01 或 0.001），初始化时即可算出所需空间。使用 RedisBloom 模块时可以直接在服务端维护过滤器： # 预估 100 万条数据，目标误判率 0.1% BF.RESERVE bloom:products 0.001 1000000 # 写入合法商品 ID BF.ADD bloom:products 10001 # 查询前拦截：返回 0 表示一定不存在，直接拒绝查库 BF.EXISTS bloom:products 99999999 警告 标准布隆过滤器 不支持删除元素。因为多个元素可能共享同一个置 1 的比特位，把某一位清回 0 会连带破坏其他合法元素的存在判断，从而制造假阴性。 面对业务数据持续删除或数据量超出初始容量导致误判率上升的情况，工程上有三种常见做法： 定期离线重建并双过滤器切换。定时任务从数据库拉取当前有效 ID 构建新过滤器，构建完成后原子切换别名或配置键，再淘汰旧过滤器。这种方案实现简单、内存占用最小，代价是已删除数据在重建周期内仍保留指纹。 改用布谷鸟过滤器（Cuckoo Filter）。它存储元素的短指纹并支持在哈希桶间踢出重排，天然支持删除操作（RedisBloom 提供 CF.RESERVE、 CF.ADD、 CF.EXISTS、 CF.DEL），在目标误判率低于约 3% 时空间效率通常优于标准布隆过滤器，但需要控制同一元素重复插入和删除的计数边界。 改用计数布隆过滤器（Counting Bloom Filter）。每个比特位扩展为小整数计数器（例如 4 bit），插入时加 1、删除时减 1，支持删除但内存占用会扩大为标准布隆过滤器的数倍。 提示 布隆过滤器适合和短 TTL 空值缓存配合使用：布隆过滤器挡掉 99.9% 以上的随机不存在 Key，极少数穿透进来的假阳性请求再由短 TTL 空值缓存吸收，避免被重复放大到数据库。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "缓存击穿cache-breakdown",
+		"heading": "缓存击穿（Cache Breakdown）",
+		"text": "缓存击穿针对的是 单个极高并发的热点 Key。正常情况下，该 Key 承载了每秒数千甚至数万次读取；一旦它的 TTL 到期被淘汰，在新的缓存写入完成的几十到几百毫秒窗口内，所有并发读请求都会同时未命中并冲向数据库，导致数据库在极短时间内承受数倍于平时的同类查询。 解决缓存击穿有两种主流思路： 互斥锁重建 （让一个请求去查库，其余等待）和 逻辑过期异步刷新 （永远先返回旧值，后台单线程更新）。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "互斥锁与分布式锁重建",
+		"heading": "互斥锁与分布式锁重建",
+		"text": "互斥锁的核心思想是把并发重建收敛成单线程：未命中缓存的请求先尝试抢占分布式锁，只有拿到锁的请求负责查库并回填缓存，没拿到锁的请求短暂休眠后重试读缓存。 工程落地时，有四个细节不能省略： 原子加锁并绑定唯一持有者标识：用 SET lockKey token NX PX ttlMs 一次性完成互斥和过期时间设置，不要把 SETNX 和 EXPIRE 拆成两条命令（拆开时若客户端在两条命令之间崩溃，会留下永不过期的死锁）。 获取锁后双重检查缓存（Double-Checked Locking）：拿到锁后先再读一次 Redis。前一个释放锁的请求可能刚把数据写回缓存，不检查就会重复查库。 Lua 脚本校验持有者后再释放锁：直接 DEL lockKey 有风险。如果请求 A 执行超时触发了锁自动过期，请求 B 随后拿到锁，此时请求 A 恢复并执行 DEL 就会误删请求 B 的锁。必须用 Lua 脚本原子比对 token 一致后再删除。 控制超时与等待上限：锁的 TTL 要大于数据库重建的 P99 耗时；若重建耗时不稳定，可使用看门狗（Watchdog）后台定期续期（如 Redisson 的默认续期机制）。未抢到锁的请求必须限制最大重试次数或等待超时时间，避免高并发下把应用线程池或协程耗尽。 -- 安全释放锁：仅当锁的值等于当前请求持有的 token 时才删除 if redis.call( \"GET\" , KEYS[ 1 ]) == ARGV[ 1 ] then return redis.call( \"DEL\" , KEYS[ 1 ]) else return 0 end const UNLOCK_LUA = ` if redis.call(\"GET\", KEYS[1]) == ARGV[1] then return redis.call(\"DEL\", KEYS[1]) else return 0 end ` ; async function getHotItemWithMutex ( id : string ): Promise < Item | null > { const cacheKey = `item: ${id} ` ; const lockKey = `lock:item: ${id} ` ; for ( let attempt = 0 ; attempt < 5 ; attempt++) { const cached = await redis. get (cacheKey); if (cached !== null ) { return cached === \"__NULL__\" ? null : ( JSON . parse (cached) as Item ); } const token = crypto. randomUUID (); // 原子获取分布式锁，10 秒防死锁兜底 const locked = await redis. set (lockKey, token, \"NX\" , \"PX\" , 10_000 ); if (locked === \"OK\" ) { try { // 双重检查：避免重复重建 const secondCheck = await redis. get (cacheKey); if (secondCheck !== null ) { return secondCheck === \"__NULL__\" ? null : ( JSON . parse (secondCheck) as Item ); } const item = await db. findItemById (id); const value = item ? JSON . stringify (item) : \"__NULL__\" ; const ttl = item ? 1800 + Math . floor ( Math . random () * 300 ) : 60 ; await redis. set (cacheKey, value, \"EX\" , ttl); return item; } finally { await redis. eval ( UNLOCK_LUA , 1 , lockKey, token); } } // 未抢到锁，短暂退避后重试读缓存 await sleep ( 30 + Math . floor ( Math . random () * 20 )); } // 超过等待上限：按业务选择降级、报错或限流回源 throw new Error ( \"cache rebuild timeout\" ); }"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "逻辑过期与后台异步重建",
+		"heading": "逻辑过期与后台异步重建",
+		"text": "如果业务对接口响应延迟极度敏感（例如秒杀活动页、首页焦点配置），希望完全避免并发请求阻塞等待，可以采用 逻辑过期。写入 Redis 时不设置物理 TTL（或设置远大于逻辑周期的兜底 TTL），把业务数据和逻辑 expireAt 时间戳一起序列化存入缓存。读请求发现 Date.now() < expireAt 时直接返回；发现 Date.now() >= expireAt 时尝试非阻塞抢占互斥锁，抢到锁的请求把重建任务投递到后台异步队列或工作线程去刷新数据和新的 expireAt，当前请求与其他未抢到锁的并发请求全部立刻返回旧值。 interface LogicalCacheEntry <T> { data : T; expireAt : number ; // 毫秒时间戳 } async function getHotItemWithLogicalExpire ( id : string ): Promise < Item | null > { const cacheKey = `hot:item: ${id} ` ; const raw = await redis. get (cacheKey); // 逻辑过期方案默认热点已预热；发生物理缺失时需走受控回源或兜底逻辑 if (raw === null ) { return getHotItemWithMutex (id); } const entry = JSON . parse (raw) as LogicalCacheEntry < Item >; if ( Date . now () < entry. expireAt ) { return entry. data ; } // 逻辑已过期：非阻塞抢锁，只允许一个后台任务重建 const lockKey = `lock:rebuild: ${id} ` ; const token = crypto. randomUUID (); const locked = await redis. set (lockKey, token, \"NX\" , \"PX\" , 10_000 ); if (locked === \"OK\" ) { queueBackgroundTask ( async () => { try { const latest = await db. findItemById (id); if (latest) { const next : LogicalCacheEntry < Item > = { data : latest, expireAt : Date . now () + 30 * 60_000 , }; await redis. set (cacheKey, JSON . stringify (next)); } else { // 数据已在数据库删除，清理旧热点缓存避免永久滞留 await redis. del (cacheKey); } } finally { await redis. eval ( UNLOCK_LUA , 1 , lockKey, token); } }); } // 无论是否抢到锁，都直接返回旧值，不阻塞用户请求 return entry. data ; } 注意 逻辑过期依赖两点前提：一是热点 Key 在大流量到来前完成预热，二是 Redis 内存压力下仍可能因 maxmemory 淘汰策略把没有 TTL 的 Key 逐出（ allkeys-lru / allkeys-lfu）。因此代码里不能假设 redis.get 永远非空，缺失分支仍需回退到带锁重建或降级路径。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "互斥锁与逻辑过期的取舍对比",
+		"heading": "互斥锁与逻辑过期的取舍对比",
+		"text": "维度 互斥锁 / 分布式锁 逻辑过期 + 异步重建 数据一致性 强于逻辑过期：等待结束后所有请求读到新值 弱一致性：重建完成前的窗口内并发请求读到旧值 吞吐量与延迟 重建期间其他请求阻塞等待，P99 延迟抖动明显，可能打满工作线程 读路径无锁等待，延迟平稳、吞吐最高 死锁与阻塞风险 存在锁超时、重试风暴、线程池耗尽风险，需要严格控制重试与超时 读路径不阻塞，仅后台任务受锁和重建耗时影响 内存与运维成本 依赖自然 TTL 回收，无需手动预热和清理 需要预热热点数据，活动结束后需主动清理或配置较长兜底 TTL 典型适用场景 对数据新鲜度要求高、并发中等偏高（如商品基础信息、权限配置） 读并发极高、容忍短暂旧数据（如秒杀活动页、首页推荐位、热榜）"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "缓存雪崩cache-avalanche",
+		"heading": "缓存雪崩（Cache Avalanche）",
+		"text": "缓存雪崩包含两种规模不同的故障场景：一种是 缓存层本身健在，但大批 Key 在同一时刻集中过期；另一种是 Redis 节点或整个缓存集群不可用。两者的共同点是流量在短时间内大面积失去缓存缓冲，数据库负载呈断崖式飙升，进而拖垮上游服务。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "打散过期时间ttl-随机抖动",
+		"heading": "打散过期时间：TTL 随机抖动",
+		"text": "集中过期最常见的原因是定时任务批量刷新缓存或活动上线前集中预热时，对所有 Key 使用了同一个固定 TTL（例如统一 3600 秒）。1 小时后所有 Key 同步失效，形成周期性流量尖峰。 最直接有效的解法是在基础 TTL 上叠加随机抖动（Jitter），把集中过期平摊到一个时间窗口里： function ttlWithJitter ( baseSeconds : number , jitterRatio = 0.2 ): number { const maxJitter = Math . floor (baseSeconds * jitterRatio); return baseSeconds + Math . floor ( Math . random () * (maxJitter + 1 )); } 例如基础 TTL 为 30 分钟、抖动比例 20%，实际过期时间均匀分布在 30 到 36 分钟之间。对于启动或活动前的批量预热任务，同样不要使用单一固定过期时间戳，并且尽量分批错峰写入。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "多级缓存本地缓存加-redis",
+		"heading": "多级缓存：本地缓存加 Redis",
+		"text": "当单个 Redis 集群抖动、网络闪断，或者单个热点 Key 的 QPS 已经逼近 Redis 单分片上限时，单纯优化 Redis 本身不够。在应用进程内增加一层 本地缓存 （如 Java 的 Caffeine、Go 的 Ristretto），组成 本地缓存（L1） -> Redis（L2） -> 数据库 的多级架构，可以把最热的读流量直接消化在应用内存中。 多级缓存落地时有三个硬约束： 严格限制本地缓存容量上限，按条数或字节数配置边界并启用 W-TinyLFU / LRU 淘汰，防止应用堆内存膨胀引发 OOM 或长 GC 停顿。 L1 TTL 必须明显短于 Redis。本地缓存分散在各个应用实例中且互不共享状态，把 L1 TTL 控制在几秒到几十秒、L2（Redis）设在几分钟到几十分钟，才能把跨实例的数据不一致窗口压到可接受范围。 对一致性要求更高的热数据，在写库并更新 Redis 后通过 Redis Pub/Sub 或消息队列广播失效事件，通知各实例主动清理对应 L1 Key。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "高可用架构与持久化恢复",
+		"heading": "高可用架构与持久化恢复",
+		"text": "防止 Redis 单点宕机引发全局雪崩，基础设施层需要高可用部署和合理的持久化策略。小到中等数据规模通常采用主从复制加 Sentinel 哨兵，主节点宕机时由哨兵自动完成故障转移；大数据量和高吞吐场景采用 Redis Cluster 分片集群，把数据和故障半径分散到多个主从分片中，单个分片故障不会波及全站缓存。 持久化同样影响雪崩后的恢复速度。如果只把 Redis 当纯内存缓存并完全关闭持久化，节点重启后缓存全空，全量流量会在恢复瞬间打向数据库。生产环境通常开启 RDB 与 AOF（或开启混合持久化 aof-use-rdb-preamble yes），让节点重启时优先从本地快照快速加载热点数据再对外提供服务，同时需要评估 BGSAVE 和 AOF rewrite 期间的 fork 内存开销与磁盘 I/O 抖动。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "限流熔断与降级兜底",
+		"heading": "限流、熔断与降级兜底",
+		"text": "即使做了 TTL 打散、多级缓存和高可用，机房级网络故障、突发十倍流量或误操作清空缓存仍可能把请求直接推向数据库。系统必须在回源链路上保留三道保底机制： 在网关层和服务回源路径使用令牌桶或滑动窗口限制进入数据库的 QPS，超出配额的请求快速失败或排队，保证数据库停留在可服务区间内。 监控 Redis 与数据库的超时率和错误率，异常比例超过阈值时自动打开熔断器，短时间内直接走降级分支，停止向已过载的依赖继续发请求，待半开探测恢复后再逐步放量。 区分核心链路与非核心链路。缓存异常时，推荐列表、历史统计、评论计数等非核心模块直接返回默认静态数据、历史兜底快照或短暂提示，把数据库算力留给下单和支付等核心路径。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "实战选型与防线组合",
+		"heading": "实战选型与防线组合",
+		"text": "生产系统不会只遇到某一种单一问题，而是根据数据特征和一致性要求组合方案： 业务场景 主要风险 推荐防线组合 公开读取接口（商品详情、文章详情、用户主页） 穿透 + 雪崩 入口参数校验 + 限流 + 短 TTL 空值缓存 + TTL 随机抖动；存在恶意随机 ID 扫描时前置布隆过滤器或布谷鸟过滤器 极高并发单一热点（秒杀商品、热搜榜单、大促活动页） 击穿 预热 + 逻辑过期异步重建 + 本地缓存（短 TTL）；配合后台热 Key 监控与主动续期 中高并发且看重一致性的读接口（权限配置、库存/价格快照） 击穿 + 雪崩 互斥分布式锁（双重检查 + Lua 安全解锁 + 重试上限）+ TTL 随机抖动 大规模核心业务缓存层 雪崩（含节点故障） Redis Cluster / Sentinel 高可用 + RDB/AOF 持久化 + 多级缓存 + 回源限流与降级熔断 上线前和运行期建议同步把四项基础指标接入监控： 缓存命中率 （突降往往意味着穿透、大面积过期或大范围淘汰）、 热点 Key 分布 （提前识别单 Key QPS 尖刺）、 分布式锁等待时长与超时率 （及时发现击穿窗口期的线程堆积）、 Redis evicted_keys 与内存水位 （避免空值缓存或无 TTL 逻辑过期 Key 静默挤爆内存）。"
+	},
+	{
+		"postId": 3,
+		"lang": "zh",
+		"anchor": "速记总结",
+		"heading": "速记总结",
+		"text": "穿透查的是 缓存和数据库都不存在的 Key，靠参数校验、短 TTL 空值缓存和布隆或布谷鸟过滤器拦截。 击穿是 单个极热 Key 过期 瞬间被并发打透，看重一致性选分布式互斥锁（双重检查加 Lua 安全解锁），看重吞吐和低延迟选逻辑过期加后台异步重建。 雪崩是 大批 Key 集中过期或 Redis 整体宕机，事前靠随机 TTL 抖动和高可用加持久化，事中靠本地加 Redis 多级缓存，底线靠限流、熔断、降级保住数据库。"
+	},
+	{
 		"postId": 2,
 		"lang": "zh",
 		"heading": "bb-sync：把 Blackboard 课件和待办同步到本地",
